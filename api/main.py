@@ -3,6 +3,11 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from opentelemetry import trace
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.sdk.resources import SERVICE_NAME, Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
 
 from api.config import get_settings
 from api.logging_config import configure_logging
@@ -10,6 +15,10 @@ from api.repositories.postgres_repository import PostgresDB
 from api.routers.journal_router import router as journal_router
 
 logger = logging.getLogger(__name__)
+resource = Resource(attributes={SERVICE_NAME: "journal-api"})
+tracer_provider = TracerProvider(resource=resource)
+tracer_provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
+trace.set_tracer_provider(tracer_provider)
 
 
 @asynccontextmanager
@@ -37,4 +46,5 @@ app = FastAPI(
     description="A simple journal API for tracking daily work, struggles, and intentions",
     lifespan=lifespan,
 )
+FastAPIInstrumentor.instrument_app(app)
 app.include_router(journal_router)
